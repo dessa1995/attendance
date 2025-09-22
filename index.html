@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>아날로그 출석부</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #FDFCF6;
+            --main-color: #3D3522;
+            --border-color: #D3CBB8;
+            --accent-color: #E57373;
+            --presence-color: #81C784;
+            --absence-color: #FFB74D;
+            --sickness-color: #64B5F6;
+            --etc-color: #9575CD;
+            --disabled-color: #E0E0E0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Gaegu', cursive;
+            background-color: var(--bg-color);
+            color: var(--main-color);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 1rem;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            height: 90vh;
+            min-height: 600px;
+            background-color: white;
+            border: 1px solid var(--border-color);
+            border-radius: 15px;
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+            position: relative;
+            perspective: 1500px;
+        }
+
+        .view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 1.5rem;
+            overflow-y: auto;
+            backface-visibility: hidden;
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            transform-origin: left center;
+        }
+
+        .view.active {
+            transform: rotateY(0deg);
+            z-index: 2;
+        }
+
+        .view.inactive {
+            transform: rotateY(-180deg);
+            z-index: 1;
+        }
+        
+        h1, h2, h3 {
+            text-align: center;
+            margin-bottom: 1.5rem;
+            font-weight: 700;
+        }
+
+        h1 { font-size: 2.5rem; }
+        h2 { font-size: 2rem; }
+        h3 { font-size: 1.5rem; }
+
+        .button, button, input[type="submit"] {
+            font-family: 'Gaegu', cursive;
+            font-size: 1.1rem;
+            padding: 0.6rem 1.2rem;
+            border-radius: 20px;
+            border: 2px solid var(--main-color);
+            background-color: transparent;
+            color: var(--main-color);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 700;
+            margin: 0.25rem;
+        }
+
+        .button:hover, button:hover, input[type="submit"]:hover {
+            background-color: var(--main-color);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .button.primary {
+            background-color: var(--main-color);
+            color: white;
+        }
+        
+        .button.danger {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+        .button.danger:hover {
+             background-color: var(--accent-color);
+             color: white;
+        }
+
+        input[type="text"], input[type="date"] {
+            font-family: 'Gaegu', cursive;
+            font-size: 1.1rem;
+            padding: 0.6rem;
+            border: none;
+            border-bottom: 2px solid var(--border-color);
+            background-color: transparent;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus, input[type="date"]:focus {
+            outline: none;
+            border-bottom-color: var(--main-color);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            background-color: var(--bg-color);
+            padding: 2rem;
+            border-radius: 15px;
+            border: 2px solid var(--main-color);
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transform: scale(0.9);
+            transition: all 0.3s ease;
+        }
+        .modal-overlay.visible .modal-content {
+            transform: scale(1);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .close-button {
+            font-size: 2rem;
+            font-weight: 700;
+            cursor: pointer;
+            background: none;
+            border: none;
+        }
+
+        /* Semester View */
+        #semester-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            align-items: center;
+        }
+        .semester-item {
+            padding: 1.5rem;
+            border: 2px dashed var(--border-color);
+            border-radius: 10px;
+            width: 80%;
+            max-width: 400px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .semester-item:hover {
+            border-color: var(--main-color);
+            background-color: #faf8f0;
+        }
+
+        /* Timetable View */
+        #timetable-view {
+            display: flex;
+            flex-direction: column;
+        }
+        #timetable-view-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+        .timetable-grid {
+            display: grid;
+            grid-template-columns: 0.5fr repeat(5, 1fr);
+            grid-template-rows: auto repeat(7, 1fr);
+            gap: 5px;
+            text-align: center;
+            flex-grow: 1;
+        }
+        .grid-header {
+            font-weight: 700;
+            padding: 0.5rem;
+            font-size: 1.2rem;
+        }
+        .time-label {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.9rem;
+            padding: 0.2rem;
+        }
+        .grid-cell {
+            border: 1px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 0.5rem;
+            min-height: 0;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .grid-cell:hover {
+            background-color: #faf8f0;
+        }
+        .subject-name { font-weight: 700; font-size: 1.1rem; }
+        .classroom-name { font-size: 0.9rem; color: #777; }
+
+        /* Student List */
+        .student-list {
+            list-style: none;
+            padding: 0;
+        }
+        .student-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .student-item:last-child {
+            border-bottom: none;
+        }
+
+        /* Calendar */
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            text-align: center;
+        }
+        .calendar-day {
+            padding: 0.8rem 0;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .calendar-day.other-month {
+            color: #ccc;
+        }
+        .calendar-day:not(.disabled):hover {
+            background-color: #faf8f0;
+        }
+        .calendar-day.disabled {
+            color: var(--disabled-color);
+            cursor: not-allowed;
+            text-decoration: line-through;
+        }
+        .calendar-day.locked {
+            background-color: #f0f0f0;
+            color: #aaa;
+        }
+        .day-header {
+            font-weight: 700;
+        }
+        
+        /* Attendance Sheet */
+        .attendance-sheet-item {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .attendance-student-name {
+            font-size: 1.2rem;
+        }
+        .attendance-status-badge {
+            font-size: 0.8rem;
+            font-weight: bold;
+            padding: 0.2em 0.6em;
+            border-radius: 10px;
+            color: white;
+        }
+        .attendance-buttons button {
+            padding: 0.4rem 0.6rem;
+            font-size: 0.9rem;
+            border-radius: 15px;
+        }
+        .btn-presence { border-color: var(--presence-color); color: var(--presence-color); }
+        .btn-absence { border-color: var(--absence-color); color: var(--absence-color); }
+        .btn-sickness { border-color: var(--sickness-color); color: var(--sickness-color); }
+        .btn-etc { border-color: var(--etc-color); color: var(--etc-color); }
+
+        /* Settings and Stats */
+        .settings-section, .stats-section {
+            border: 2px dashed var(--border-color);
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .subject-stats-item {
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.5rem 0;
+        }
+        .subject-stats-item summary {
+            font-weight: bold;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+        .student-stats-details {
+            list-style-position: inside;
+            padding: 0.5rem 1rem;
+            font-size: 1.1rem;
+        }
+        .student-stats-details li { margin-bottom: 0.5rem; }
+        .absence-details {
+            list-style-type: none;
+            padding-left: 1.5rem;
+            font-size: 0.9rem;
+            color: #555;
+        }
+        .absence-details li { margin-bottom: 0.2rem; }
+
+        @keyframes flash {
+            0%, 100% { opacity: 1; color: var(--accent-color); }
+            50% { opacity: 0.5; }
+        }
+        .flash-warning {
+            animation: flash 0.7s 3;
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 0; }
+            .container { height: 100vh; min-height: 0; border-radius: 0; }
+            .view { padding: 1rem; }
+            h1 { font-size: 2rem; }
+            h2 { font-size: 1.6rem; }
+            .grid-cell { min-height: 80px; font-size: 0.8rem; }
+            .subject-name { font-size: 0.9rem; }
+            .timetable-grid { grid-template-columns: 0.4fr repeat(5, 1fr); }
+            #timetable-view-header { flex-direction: column; gap: 0.5rem; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- 학기 선택 뷰 -->
+        <div id="semester-view" class="view active">
+            <h1>📚 내 손 안에 출석부</h1>
+            <div id="semester-list">
+                <!-- 학기 목록이 여기에 동적으로 추가됩니다 -->
+            </div>
+            <div style="text-align: center; margin-top: 2rem;">
+                <button id="add-semester-btn" class="button primary">새 학기 추가</button>
+            </div>
+        </div>
+
+        <!-- 시간표 뷰 -->
+        <div id="timetable-view" class="view inactive">
+             <div id="timetable-view-header">
+                <button id="back-to-semesters-btn">◀ 학기 목록으로</button>
+                <h2 id="timetable-title"></h2>
+                <div>
+                    <button id="cancel-copy-mode-btn" class="button" style="display: none;">돌아가기</button>
+                    <button id="manage-semester-btn">⚙️ 학기 관리</button>
+                </div>
+            </div>
+            <div class="timetable-grid">
+                <!-- 그리드가 여기에 동적으로 생성됩니다 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 새 학기 추가 모달 -->
+    <div id="new-semester-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>새 학기 정보</h3>
+                <button class="close-button">&times;</button>
+            </div>
+            <form id="new-semester-form">
+                <div class="form-group">
+                    <label for="semester-name">학기 이름 (예: 2025년 1학기)</label>
+                    <input type="text" id="semester-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="start-date">학기 시작일</label>
+                    <input type="date" id="start-date" required>
+                </div>
+                <div class="form-group">
+                    <label for="end-date">학기 종료일</label>
+                    <input type="date" id="end-date" required>
+                </div>
+                <div style="text-align: right;">
+                    <button type="submit" class="button primary">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 수업 편집 모달 -->
+    <div id="class-edit-modal" class="modal-overlay">
+        <div class="modal-content">
+             <div class="modal-header">
+                <h3 id="class-modal-title">수업 정보</h3>
+                <button class="close-button">&times;</button>
+            </div>
+            <form id="class-edit-form">
+                <div class="form-group">
+                    <label for="subject-name">과목명</label>
+                    <input type="text" id="subject-name-input">
+                </div>
+                <div class="form-group">
+                    <label for="classroom-name">교실</label>
+                    <input type="text" id="classroom-name-input">
+                </div>
+                <div style="text-align: right;">
+                    <button type="submit" class="button primary">저장</button>
+                    <button type="button" id="delete-class-btn" class="button danger">삭제</button>
+                </div>
+            </form>
+             <hr style="margin: 2rem 0; border: 1px dashed var(--border-color);">
+            <div>
+                <h3>학생 관리</h3>
+                <div id="student-list-container">
+                    <ul class="student-list" id="student-list-in-modal"></ul>
+                </div>
+                <form id="add-student-form" style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+                    <input type="text" id="student-num-input" placeholder="번호" style="width: 25%;">
+                    <input type="text" id="student-name-input" placeholder="이름" style="width: 50%;">
+                    <button type="submit" class="button" style="width: 25%;">추가</button>
+                </form>
+            </div>
+            <div style="text-align: center; margin-top: 2rem;">
+                <button id="copy-class-btn" class="button">수업 복사</button>
+                <button id="view-attendance-btn" class="button primary">출석부 보기</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 달력 모달 -->
+    <div id="calendar-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>날짜 선택</h3>
+                <button class="close-button">&times;</button>
+            </div>
+            <div class="calendar-header">
+                <button id="prev-month-btn">◀</button>
+                <h3 id="calendar-month-year"></h3>
+                <button id="next-month-btn">▶</button>
+            </div>
+            <div class="calendar-grid">
+                <div class="day-header">일</div><div class="day-header">월</div><div class="day-header">화</div>
+                <div class="day-header">수</div><div class="day-header">목</div><div class="day-header">금</div>
+                <div class="day-header">토</div>
+            </div>
+            <div id="calendar-body" class="calendar-grid"></div>
+        </div>
+    </div>
+    
+    <!-- 출석부 모달 -->
+    <div id="attendance-modal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 700px;">
+            <div class="modal-header">
+                <h3 id="attendance-modal-title">출석부</h3>
+                <button class="close-button">&times;</button>
+            </div>
+            <div id="attendance-sheet"></div>
+            <div style="text-align: right; margin-top: 1.5rem;">
+                <button id="lock-attendance-btn" class="button">마감</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 학기 관리 모달 -->
+    <div id="semester-management-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>학기 관리 및 통계</h3>
+                <button class="close-button">&times;</button>
+            </div>
+            
+            <div class="settings-section">
+                <h4>⚙️ 설정</h4>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="at-risk-warning-checkbox">
+                    <label for="at-risk-warning-checkbox">'미이수 대상' 경고 기능 활성화</label>
+                </div>
+                 <div class="form-group">
+                    <p>마감 기능:</p>
+                    <button id="lock-month-btn" class="button">월별 마감</button>
+                    <button id="lock-semester-btn" class="button">학기별 마감</button>
+                </div>
+                 <div id="at-risk-students-container" style="margin-top: 1.5rem;">
+                    <h5>🚨 미이수 대상 학생</h5>
+                    <ul id="at-risk-students-list"></ul>
+                </div>
+            </div>
+
+            <div class="stats-section">
+                <h4>📊 과목별 통계</h4>
+                <div id="subject-stats-container"></div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 앱 상태 관리
+            const state = {
+                appData: null,
+                currentSemesterId: null,
+                currentClassCellId: null, // 'mon-1'
+                copiedClassData: null,
+                calendarDate: new Date(),
+                currentAttendanceDate: null, // YYYY-MM-DD
+            };
+
+            const ATTENDANCE_TYPES = {
+                PRESENCE: '출석인정',
+                ABSENCE: '미인정',
+                SICKNESS: '질병',
+                ETC: '기타'
+            };
+
+            // 유틸리티 함수
+            const $ = (selector) => document.querySelector(selector);
+            const $$ = (selector) => document.querySelectorAll(selector);
+            const getDayOfWeek = (date) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][date.getDay()];
+
+            // 데이터 관리
+            function loadData() {
+                const data = localStorage.getItem('analogAttendanceApp');
+                if (data) {
+                    state.appData = JSON.parse(data);
+                } else {
+                    state.appData = {
+                        semesters: [],
+                        settings: {},
+                    };
+                }
+            }
+
+            function saveData() {
+                localStorage.setItem('analogAttendanceApp', JSON.stringify(state.appData));
+            }
+            
+            function getCurrentSemester() {
+                return state.appData.semesters.find(s => s.id === state.currentSemesterId);
+            }
+
+            // 뷰 전환
+            function switchView(viewId) {
+                const currentActive = $('.view.active');
+                const nextActive = $(`#${viewId}`);
+
+                if (currentActive && nextActive && currentActive.id !== nextActive.id) {
+                    currentActive.classList.remove('active');
+                    currentActive.classList.add('inactive');
+                    
+                    setTimeout(() => {
+                        nextActive.classList.remove('inactive');
+                        nextActive.classList.add('active');
+                    }, 100);
+                }
+            }
+            
+            // 모달 관리
+            function openModal(modalId) {
+                $(`#${modalId}`).classList.add('visible');
+            }
+
+            function closeModal() {
+                $$('.modal-overlay.visible').forEach(modal => modal.classList.remove('visible'));
+            }
+
+            // 렌더링 함수
+            function renderSemesterView() {
+                const listEl = $('#semester-list');
+                listEl.innerHTML = '';
+                if (state.appData.semesters.length === 0) {
+                    listEl.innerHTML = '<p>새로운 학기를 추가해주세요.</p>';
+                } else {
+                    state.appData.semesters.forEach(semester => {
+                        const item = document.createElement('div');
+                        item.className = 'semester-item';
+                        item.textContent = semester.name;
+                        item.dataset.id = semester.id;
+                        listEl.appendChild(item);
+                    });
+                }
+            }
+
+            function renderTimetableView() {
+                const semester = getCurrentSemester();
+                if (!semester) return;
+
+                $('#timetable-title').textContent = semester.name;
+                const grid = $('.timetable-grid');
+                grid.innerHTML = ''; // Clear previous grid
+
+                const days = ['', '월', '화', '수', '목', '금'];
+                const periods = 7;
+                
+                days.forEach(day => {
+                    const header = document.createElement('div');
+                    header.className = 'grid-header';
+                    header.textContent = day;
+                    grid.appendChild(header);
+                });
+
+                for (let i = 1; i <= periods; i++) {
+                    const timeLabel = document.createElement('div');
+                    timeLabel.className = 'time-label grid-header';
+                    timeLabel.innerHTML = `<strong>${i}교시</strong>`;
+                    grid.appendChild(timeLabel);
+
+                    for (let j = 1; j < days.length; j++) {
+                        const cell = document.createElement('div');
+                        const cellId = `${days[j]}-${i}`;
+                        cell.className = 'grid-cell';
+                        cell.dataset.id = cellId;
+                        
+                        const classInfo = semester.timetable[cellId];
+                        if (classInfo) {
+                            cell.innerHTML = `
+                                <div class="subject-name">${classInfo.subject}</div>
+                                <div class="classroom-name">${classInfo.classroom}</div>
+                            `;
+                        } else if (state.copiedClassData) {
+                            cell.innerHTML = `
+                                <button class="paste-roster-btn" data-cell-id="${cellId}">붙여넣기</button>
+                            `;
+                        }
+                        grid.appendChild(cell);
+                    }
+                }
+                
+                // '복사 취소' 버튼 표시/숨김 처리
+                const cancelCopyBtn = $('#cancel-copy-mode-btn');
+                if (state.copiedClassData) {
+                    cancelCopyBtn.style.display = 'inline-block';
+                } else {
+                    cancelCopyBtn.style.display = 'none';
+                }
+            }
+            
+            function renderStudentListModal() {
+                const semester = getCurrentSemester();
+                const classInfo = semester.timetable[state.currentClassCellId];
+                const listEl = $('#student-list-in-modal');
+                listEl.innerHTML = ''; // 리스트를 먼저 비웁니다.
+
+                // 새로운 수업일 경우
+                if (!classInfo) {
+                    $('#class-modal-title').textContent = '새 수업 정보';
+                    listEl.innerHTML = '<p id="student-list-placeholder" style="text-align: center; padding: 1rem;">과목 저장 후 학생을 추가할 수 있습니다.</p>';
+                    return;
+                }
+
+                // 기존 수업일 경우
+                $('#class-modal-title').textContent = `${classInfo.subject} (${classInfo.classroom})`;
+                const students = semester.students[classInfo.subject] || [];
+                if(students.length > 0) {
+                    students.forEach(student => {
+                        const item = document.createElement('li');
+                        item.className = 'student-item';
+                        item.innerHTML = `
+                            <span>${student.num}. ${student.name}</span>
+                            <button class="delete-student-btn button danger" data-student-id="${student.id}" style="padding: 0.2rem 0.5rem;">삭제</button>
+                        `;
+                        listEl.appendChild(item);
+                    });
+                } else {
+                    listEl.innerHTML = '<p style="text-align: center; padding: 1rem;">등록된 학생이 없습니다.</p>';
+                }
+            }
+            
+            function renderCalendar() {
+                const semester = getCurrentSemester();
+                const calendarBody = $('#calendar-body');
+                calendarBody.innerHTML = '';
+                
+                const date = state.calendarDate;
+                const year = date.getFullYear();
+                const month = date.getMonth();
+
+                $('#calendar-month-year').textContent = `${year}년 ${month + 1}월`;
+
+                const firstDay = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+                const startDate = new Date(semester.startDate);
+                const endDate = new Date(semester.endDate);
+                
+                // --- 동일 과목 모든 요일 찾기 ---
+                const subject = semester.timetable[state.currentClassCellId]?.subject;
+                const validDaysForSubject = new Set();
+                const dayMap = {'월': 1, '화': 2, '수': 3, '목': 4, '금': 5};
+
+                if (subject) {
+                     Object.keys(semester.timetable).forEach(cellId => {
+                        if (semester.timetable[cellId].subject === subject) {
+                            const dayInitial = cellId.split('-')[0]; // 예: '월'
+                            if (dayMap[dayInitial]) {
+                                validDaysForSubject.add(dayMap[dayInitial]);
+                            }
+                        }
+                    });
+                } else {
+                    // 과목이 없는 경우, 현재 셀의 요일만 유효
+                    const dayInitial = state.currentClassCellId.split('-')[0];
+                     if (dayMap[dayInitial]) {
+                        validDaysForSubject.add(dayMap[dayInitial]);
+                    }
+                }
+                // --- ---
+
+                for (let i = 0; i < firstDay; i++) {
+                    calendarBody.appendChild(document.createElement('div'));
+                }
+
+                for (let i = 1; i <= daysInMonth; i++) {
+                    const dayEl = document.createElement('div');
+                    dayEl.className = 'calendar-day';
+                    dayEl.textContent = i;
+                    const currentDate = new Date(year, month, i);
+                    
+                    const dayOfWeek = currentDate.getDay(); // 0(일) ~ 6(토)
+                    
+                    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                    const monthStr = dateStr.substring(0, 7);
+                    const isLocked = semester.locks && (semester.locks[dateStr] || semester.locks[monthStr] || semester.locks.semester);
+
+                    if (isLocked) {
+                        dayEl.classList.add('locked');
+                    }
+
+                    if (currentDate >= startDate && currentDate <= endDate && validDaysForSubject.has(dayOfWeek)) {
+                        dayEl.dataset.date = dateStr;
+                    } else {
+                        dayEl.classList.add('disabled');
+                    }
+                    calendarBody.appendChild(dayEl);
+                }
+            }
+            
+            function renderAttendanceSheet() {
+                const semester = getCurrentSemester();
+                const classInfo = semester.timetable[state.currentClassCellId];
+                const students = semester.students[classInfo.subject] || [];
+                const sheetEl = $('#attendance-sheet');
+                sheetEl.innerHTML = '';
+
+                $('#attendance-modal-title').textContent = `${state.currentAttendanceDate} - ${classInfo.subject} 출석부`;
+
+                const isLocked = semester.locks && (semester.locks[state.currentAttendanceDate] || semester.locks[state.currentAttendanceDate.substring(0, 7)] || semester.locks.semester);
+
+                students.forEach(student => {
+                    const attendanceData = semester.attendance[state.currentAttendanceDate] || {};
+                    const classAttendance = attendanceData[state.currentClassCellId] || {};
+                    const status = classAttendance[student.id];
+
+                    let statusBadge = '';
+                    if (status) {
+                        const typeClass = Object.keys(ATTENDANCE_TYPES).find(key => ATTENDANCE_TYPES[key] === status).toLowerCase();
+                        statusBadge = `<span class="attendance-status-badge" style="background-color: var(--${typeClass}-color);">${status}</span>`;
+                    }
+                    
+                    const item = document.createElement('div');
+                    item.className = 'attendance-sheet-item';
+                    item.innerHTML = `
+                        <div>
+                            <span class="attendance-student-name">${student.num}. ${student.name}</span>
+                            ${statusBadge}
+                        </div>
+                        <div class="attendance-buttons" data-student-id="${student.id}">
+                            ${!isLocked ? `
+                            <button class="btn-presence" data-status="${ATTENDANCE_TYPES.PRESENCE}">인정</button>
+                            <button class="btn-absence" data-status="${ATTENDANCE_TYPES.ABSENCE}">미인정</button>
+                            <button class="btn-sickness" data-status="${ATTENDANCE_TYPES.SICKNESS}">질병</button>
+                            <button class="btn-etc" data-status="${ATTENDANCE_TYPES.ETC}">기타</button>
+                            <button data-status="CLEAR">취소</button>
+                            ` : `<span style="font-size:0.9em; color: #888;">마감됨</span>`}
+                        </div>
+                    `;
+                    sheetEl.appendChild(item);
+                });
+                
+                $('#lock-attendance-btn').textContent = isLocked ? '마감 취소' : '마감';
+            }
+
+            function renderManagementModal() {
+                const semester = getCurrentSemester();
+                $('#at-risk-warning-checkbox').checked = semester.settings.atRiskWarning;
+                
+                // 통계 및 미이수 대상자 렌더링
+                updateStats();
+            }
+
+            function updateStats() {
+                const semester = getCurrentSemester();
+                const atRiskList = $('#at-risk-students-list');
+                const subjectStatsContainer = $('#subject-stats-container');
+                atRiskList.innerHTML = '';
+                subjectStatsContainer.innerHTML = '';
+
+                // 1. Calculate total class days for each subject
+                const totalClassDays = {};
+                const startDate = new Date(semester.startDate);
+                const endDate = new Date(semester.endDate);
+                const dayMap = {'월': 1, '화': 2, '수': 3, '목': 4, '금': 5};
+                
+                for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                    const dayOfWeek = d.getDay();
+                    Object.keys(semester.timetable).forEach(cellId => {
+                        if (dayMap[cellId.split('-')[0]] === dayOfWeek) {
+                            const subject = semester.timetable[cellId].subject;
+                            if(!totalClassDays[subject]) totalClassDays[subject] = 0;
+                            totalClassDays[subject]++;
+                        }
+                    });
+                }
+                
+                // 2. Calculate absences for each student per subject
+                const studentAbsences = {}; // { studentId: { subject: [{date, reason}], ... }, ... }
+                const studentPresences = {}; // { studentId: { subject: count, ... }, ... }
+
+                Object.keys(semester.attendance).forEach(date => {
+                    Object.keys(semester.attendance[date]).forEach(cellId => {
+                        const subject = semester.timetable[cellId].subject;
+                        if (!subject) return;
+                        const dailyAttendance = semester.attendance[date][cellId];
+                        Object.keys(dailyAttendance).forEach(studentId => {
+                            const status = dailyAttendance[studentId];
+                            
+                            if (!studentAbsences[studentId]) studentAbsences[studentId] = {};
+                            if (!studentAbsences[studentId][subject]) studentAbsences[studentId][subject] = [];
+                            if (!studentPresences[studentId]) studentPresences[studentId] = {};
+                            if (!studentPresences[studentId][subject]) studentPresences[studentId][subject] = 0;
+
+                            if (status === ATTENDANCE_TYPES.PRESENCE) {
+                                studentPresences[studentId][subject]++;
+                            } else if (status !== 'CLEAR') { // 미인정, 질병, 기타
+                                studentAbsences[studentId][subject].push({ date, reason: status });
+                            }
+                        });
+                    });
+                });
+                
+                // 3. Get unique subjects to iterate over
+                const uniqueSubjects = {};
+                 Object.values(semester.timetable).forEach(classInfo => {
+                    if (classInfo && classInfo.subject) {
+                        uniqueSubjects[classInfo.subject] = true;
+                    }
+                });
+
+                // 4. Render stats and at-risk students
+                let atRiskFound = false;
+                
+                Object.keys(uniqueSubjects).sort().forEach(subject => {
+                    const subjectStudents = semester.students[subject] || [];
+                    const totalDays = totalClassDays[subject] || 0;
+                    const threshold = totalDays / 3;
+
+                    let studentListHTML = '';
+                    if (subjectStudents.length > 0) {
+                        subjectStudents.sort((a,b) => a.num - b.num).forEach(student => {
+                            const studentId = student.id;
+                            const absences = (studentAbsences[studentId] && studentAbsences[studentId][subject]) || [];
+                            const presences = (studentPresences[studentId] && studentPresences[studentId][subject]) || 0;
+                            const count = absences.length;
+                            
+                            let atRiskMarker = '';
+                            if (semester.settings.atRiskWarning && count > threshold) {
+                                atRiskMarker = ' <span style="color: var(--accent-color);">🚨</span>';
+                                const li = document.createElement('li');
+                                li.textContent = `${student.name} - ${subject} (${count}/${totalDays}회 결석)`;
+                                atRiskList.appendChild(li);
+                                atRiskFound = true;
+                            }
+                            
+                            let absenceDetailsHTML = '';
+                            if (absences.length > 0) {
+                                absenceDetailsHTML = `<ul class="absence-details">
+                                    ${absences.map(a => `<li>${a.date}: ${a.reason}</li>`).join('')}
+                                </ul>`;
+                            }
+                            
+                            studentListHTML += `
+                                <li>
+                                    ${student.num}. ${student.name}
+                                    <span style="font-weight:bold; color:var(--presence-color); margin-left:1rem;">출석인정 ${presences}회</span> / 
+                                    <span style="font-weight:bold; color:var(--accent-color);">결석 ${count}회</span>
+                                    ${atRiskMarker}
+                                    ${absenceDetailsHTML}
+                                </li>
+                            `;
+                        });
+                    } else {
+                         studentListHTML = '<li>등록된 학생 없음</li>';
+                    }
+
+                     const subjectHTML = `
+                        <details class="subject-stats-item">
+                            <summary>${subject} (총 ${totalDays}일)</summary>
+                            <ul class="student-stats-details">${studentListHTML}</ul>
+                        </details>
+                    `;
+                    subjectStatsContainer.innerHTML += subjectHTML;
+                });
+
+
+                if (!atRiskFound && semester.settings.atRiskWarning) {
+                    atRiskList.innerHTML = '<li>미이수 대상 학생이 없습니다.</li>';
+                }
+            }
+
+
+            // 이벤트 핸들러
+            function setupEventListeners() {
+                // 모달 닫기
+                document.body.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('close-button') || e.target.classList.contains('modal-overlay')) {
+                        closeModal();
+                    }
+                });
+
+                // 학기 뷰
+                $('#add-semester-btn').addEventListener('click', () => {
+                    $('#new-semester-form').reset();
+                    openModal('new-semester-modal');
+                });
+                
+                $('#new-semester-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const newSemester = {
+                        id: `semester-${Date.now()}`,
+                        name: $('#semester-name').value,
+                        startDate: $('#start-date').value,
+                        endDate: $('#end-date').value,
+                        timetable: {},
+                        students: {},
+                        attendance: {},
+                        locks: {},
+                        settings: { atRiskWarning: true }
+                    };
+                    state.appData.semesters.push(newSemester);
+                    saveData();
+                    renderSemesterView();
+                    closeModal();
+                });
+
+                $('#semester-list').addEventListener('click', (e) => {
+                    const item = e.target.closest('.semester-item');
+                    if (item) {
+                        state.currentSemesterId = item.dataset.id;
+                        renderTimetableView();
+                        switchView('timetable-view');
+                    }
+                });
+
+                // 시간표 뷰
+                $('#back-to-semesters-btn').addEventListener('click', () => {
+                    state.currentSemesterId = null;
+                    switchView('semester-view');
+                });
+                
+                $('#manage-semester-btn').addEventListener('click', () => {
+                    renderManagementModal();
+                    openModal('semester-management-modal');
+                });
+
+                $('#cancel-copy-mode-btn').addEventListener('click', () => {
+                    state.copiedRosterSubject = null;
+                    state.copiedClassData = null;
+                    renderTimetableView();
+                });
+
+                $('.timetable-grid').addEventListener('click', (e) => {
+                    const cell = e.target.closest('.grid-cell');
+                    if(!cell) return;
+                    
+                    state.currentClassCellId = cell.dataset.id;
+                    const semester = getCurrentSemester();
+
+                    // 붙여넣기 실행 처리
+                    if (e.target.classList.contains('paste-roster-btn')) {
+                       // 수업 전체 복사 붙여넣기
+                       if (state.copiedClassData) {
+                           const { subject, classroom, students } = state.copiedClassData;
+                           semester.timetable[state.currentClassCellId] = { subject, classroom };
+                           semester.students[subject] = JSON.parse(JSON.stringify(students));
+                           saveData();
+                           renderTimetableView(); // 전체를 다시 렌더링해서 다른 칸에도 붙여넣기 버튼이 보이게 함
+                           return; // 여기서 함수 종료
+                       }
+                    } 
+                    
+                    // 일반 셀 클릭 처리 (붙여넣기 모드가 아닐 때만)
+                    if (!state.copiedClassData) {
+                        const classInfo = semester.timetable[state.currentClassCellId];
+                        $('#class-edit-form').reset();
+                        if(classInfo) {
+                            $('#subject-name-input').value = classInfo.subject;
+                            $('#classroom-name-input').value = classInfo.classroom;
+                        }
+                        renderStudentListModal();
+                        openModal('class-edit-modal');
+                    }
+                });
+                
+                // 수업 편집 모달
+                $('#class-edit-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const semester = getCurrentSemester();
+                    const newSubject = $('#subject-name-input').value;
+                    const newClassroom = $('#classroom-name-input').value;
+                    
+                    const oldInfo = semester.timetable[state.currentClassCellId];
+                    if (oldInfo && oldInfo.subject !== newSubject) {
+                        // 과목명 변경시 학생 데이터도 이동
+                        semester.students[newSubject] = semester.students[oldInfo.subject];
+                        delete semester.students[oldInfo.subject];
+                    }
+
+                    semester.timetable[state.currentClassCellId] = { subject: newSubject, classroom: newClassroom };
+                    saveData();
+                    renderTimetableView();
+                    closeModal();
+                });
+
+                $('#delete-class-btn').addEventListener('click', () => {
+                    if (confirm('수업과 학생 정보를 모두 삭제하시겠습니까?')) {
+                        const semester = getCurrentSemester();
+                        const classInfo = semester.timetable[state.currentClassCellId];
+                        if(classInfo) delete semester.students[classInfo.subject];
+                        delete semester.timetable[state.currentClassCellId];
+                        saveData();
+                        renderTimetableView();
+                        closeModal();
+                    }
+                });
+
+                $('#add-student-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const semester = getCurrentSemester();
+                    const classInfo = semester.timetable[state.currentClassCellId];
+                    
+                    // classInfo가 저장되었는지 먼저 확인
+                    if (!classInfo || !classInfo.subject) {
+                        const warningEl = $('#student-list-placeholder');
+                        if (warningEl) {
+                            warningEl.classList.add('flash-warning');
+                            setTimeout(() => warningEl.classList.remove('flash-warning'), 2100);
+                        }
+                        alert('과목명과 교실을 먼저 저장해주세요.');
+                        return;
+                    }
+
+                    const num = $('#student-num-input').value;
+                    const name = $('#student-name-input').value;
+                    if(!num || !name) return;
+
+                    if(!semester.students[classInfo.subject]) {
+                        semester.students[classInfo.subject] = [];
+                    }
+                    semester.students[classInfo.subject].push({id: `student-${Date.now()}`, num, name});
+                    semester.students[classInfo.subject].sort((a,b) => a.num - b.num);
+                    saveData();
+                    renderStudentListModal();
+                    e.target.reset();
+                    $('#student-num-input').focus();
+                });
+                
+                $('#student-list-in-modal').addEventListener('click', e => {
+                    if(e.target.classList.contains('delete-student-btn')) {
+                        const studentId = e.target.dataset.studentId;
+                        const semester = getCurrentSemester();
+                        const classInfo = semester.timetable[state.currentClassCellId];
+                        semester.students[classInfo.subject] = semester.students[classInfo.subject].filter(s => s.id !== studentId);
+                        saveData();
+                        renderStudentListModal();
+                    }
+                });
+
+                $('#copy-class-btn').addEventListener('click', () => {
+                    const semester = getCurrentSemester();
+                    const classInfo = semester.timetable[state.currentClassCellId];
+                    if (classInfo && classInfo.subject) {
+                        state.copiedClassData = {
+                            subject: classInfo.subject,
+                            classroom: classInfo.classroom,
+                            students: semester.students[classInfo.subject] || []
+                        };
+                        alert(`'${classInfo.subject}' 수업 전체가 복사되었습니다. 비어있는 시간표 칸을 눌러 붙여넣으세요.`);
+                        renderTimetableView();
+                        closeModal();
+                    } else {
+                        alert('먼저 수업 정보를 저장해주세요.');
+                    }
+                });
+
+                $('#view-attendance-btn').addEventListener('click', () => {
+                    state.calendarDate = new Date();
+                    renderCalendar();
+                    openModal('calendar-modal');
+                });
+                
+                // 달력 모달
+                $('#prev-month-btn').addEventListener('click', () => {
+                    state.calendarDate.setMonth(state.calendarDate.getMonth() - 1);
+                    renderCalendar();
+                });
+                $('#next-month-btn').addEventListener('click', () => {
+                    state.calendarDate.setMonth(state.calendarDate.getMonth() + 1);
+                    renderCalendar();
+                });
+                $('#calendar-body').addEventListener('click', (e) => {
+                    const dayEl = e.target.closest('.calendar-day');
+                    if (dayEl && dayEl.dataset.date) {
+                        state.currentAttendanceDate = dayEl.dataset.date;
+                        renderAttendanceSheet();
+                        openModal('attendance-modal');
+                    }
+                });
+
+                // 출석부 모달
+                $('#attendance-sheet').addEventListener('click', (e) => {
+                    const button = e.target.closest('button');
+                    if (button && button.dataset.status) {
+                        const studentId = button.parentElement.dataset.studentId;
+                        const status = button.dataset.status;
+                        
+                        const semester = getCurrentSemester();
+                        if (!semester.attendance[state.currentAttendanceDate]) {
+                            semester.attendance[state.currentAttendanceDate] = {};
+                        }
+                        if (!semester.attendance[state.currentAttendanceDate][state.currentClassCellId]) {
+                            semester.attendance[state.currentAttendanceDate][state.currentClassCellId] = {};
+                        }
+
+                        if (status === 'CLEAR') {
+                            delete semester.attendance[state.currentAttendanceDate][state.currentClassCellId][studentId];
+                        } else {
+                            semester.attendance[state.currentAttendanceDate][state.currentClassCellId][studentId] = status;
+                        }
+
+                        saveData();
+                        renderAttendanceSheet();
+                    }
+                });
+
+                $('#lock-attendance-btn').addEventListener('click', (e) => {
+                    const semester = getCurrentSemester();
+                    if(!semester.locks) semester.locks = {};
+                    const isLocked = semester.locks[state.currentAttendanceDate];
+                    if(isLocked) {
+                        delete semester.locks[state.currentAttendanceDate];
+                        alert('마감을 취소했습니다.');
+                    } else {
+                        semester.locks[state.currentAttendanceDate] = true;
+                        alert('해당 날짜의 출석 입력을 마감했습니다.');
+                    }
+                    saveData();
+                    renderAttendanceSheet();
+                });
+
+                // 학기 관리 모달
+                $('#at-risk-warning-checkbox').addEventListener('change', (e) => {
+                    const semester = getCurrentSemester();
+                    semester.settings.atRiskWarning = e.target.checked;
+                    saveData();
+                    updateStats();
+                });
+
+                $('#lock-month-btn').addEventListener('click', () => {
+                    const month = prompt('마감할 월을 입력하세요 (YYYY-MM 형식)');
+                    if (month && /^\d{4}-\d{2}$/.test(month)) {
+                        const semester = getCurrentSemester();
+                        if(!semester.locks) semester.locks = {};
+                        semester.locks[month] = true;
+                        saveData();
+                        alert(`${month}월 입력을 마감했습니다.`);
+                    } else if (month) {
+                        alert('잘못된 형식입니다.');
+                    }
+                });
+                $('#lock-semester-btn').addEventListener('click', () => {
+                    if (confirm('학기 전체를 마감하시겠습니까? 마감 후에는 수정이 불가능합니다.')) {
+                        const semester = getCurrentSemester();
+                        if(!semester.locks) semester.locks = {};
+                        semester.locks.semester = true;
+                        saveData();
+                        alert(`학기 전체를 마감했습니다.`);
+                    }
+                });
+            }
+
+            // 앱 초기화
+            function init() {
+                loadData();
+                renderSemesterView();
+                setupEventListeners();
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
